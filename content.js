@@ -24,7 +24,7 @@ const SITE = {
    It ends in /exec. Setup steps: google-drive/README.md
    ------------------------------------------------------------ */
 
-const DRIVE_URL = "";
+const DRIVE_URL = "https://script.google.com/macros/s/AKfycbxUeOjrMOPwDPKW3_usrn0uz01OBrGRyaFzUniSqQBaN-BivbJ9DSuSVtiaK3vjH3ZlYQ/exec";
 
 /* ------------------------------------------------------------
    VIDEOS
