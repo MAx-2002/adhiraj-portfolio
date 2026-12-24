@@ -127,6 +127,7 @@ dialog .bar{display:flex;align-items:center;gap:8px;padding:10px var(--g)}dialog
 dialog .bar button{min-width:46px;min-height:46px;padding:0 14px;border:0;border-radius:6px;background:#383435;font-weight:500}dialog .bar button:hover{background:var(--or);color:var(--ink)}
 #st{display:grid;place-items:center;padding:8px 16px 24px}
 #st img{width:auto;height:auto;max-width:100%;max-height:100%;zoom:1.5}
+#st img.big{zoom:1}
 #st video{max-height:100%;max-width:100%}#st iframe{border:0;width:min(100%,calc((100dvh - 110px)*var(--a)));aspect-ratio:var(--a)}
 </style>
 <dialog id="dl" aria-labelledby="cp"><div class="bar"><p id="cp"></p><button id="pv" aria-label="Previous">←</button><button id="nx" aria-label="Next">→</button><button id="cl">Close</button></div><div id="st"></div></dialog>
@@ -143,27 +144,34 @@ $('ph').textContent=SITE.whatsapp;$('em').textContent=SITE.email;$('em').href='m
 $('ig').href=SITE.instagram;$('be').href=SITE.behance;$('yr').textContent=new Date().getFullYear();
 document.querySelectorAll('[data-c]').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText(SITE[b.dataset.c]);b.textContent='Copied'}catch{b.textContent='Select to copy'}setTimeout(()=>b.textContent='Copy',1800)});
 
-const pick=WORK.slice(0,18);
-$('wall').innerHTML=[0,1,2].map(c=>{const l=pick.filter((_,i)=>i%3===c).map(w=>`<li><img src="images/${E(w[1])}" alt=""></li>`).join('');return`<ul>${l+l}</ul>`}).join('');
+// Designs: the built-in list from content.js, plus whatever is in the Google Drive folders.
+const BASE=WORK.map(w=>({cat:w[0],title:w[2],file:w[1]}));
+let ITEMS=BASE;
+const src=(w,px)=>w.id?`https://drive.google.com/thumbnail?id=${w.id}&sz=w${px}`:'images/'+E(w.file);
+const pic=(w,px,alt)=>`<img src="${src(w,px)}" alt="${E(alt)}" referrerpolicy="no-referrer">`;
+
+function wall(){const pick=ITEMS.slice(0,18);
+$('wall').innerHTML=[0,1,2].map(c=>{const l=pick.filter((_,i)=>i%3===c).map(w=>`<li>${pic(w,600,'')}</li>`).join('');return`<ul>${l+l}</ul>`}).join('')}
 
 let cat='All',all=false,shown=[],at=0;
-const cats=['All',...new Set(WORK.map(w=>w[0]))];
+let cats=[];
 function draw(){
-  const m=WORK.filter(w=>cat==='All'||w[0]===cat);shown=cat==='All'&&!all?m.slice(0,20):m;
+  cats=['All',...new Set(ITEMS.map(w=>w.cat))];if(!cats.includes(cat))cat='All';
+  const m=ITEMS.filter(w=>cat==='All'||w.cat===cat);shown=cat==='All'&&!all?m.slice(0,20):m;
   $('fl').innerHTML=cats.map(c=>`<button aria-pressed="${c===cat}">${E(c)}</button>`).join('');
-  $('grid').innerHTML=shown.map(w=>`<button aria-label="Open ${E(w[2])}"><img src="images/${E(w[1])}" alt="${E(w[2])}, ${E(w[0])}"><span>${E(w[2])}</span></button>`).join('');
+  $('grid').innerHTML=shown.map(w=>`<button aria-label="Open ${E(w.title)}">${pic(w,700,w.title+', '+w.cat)}<span>${E(w.title)}</span></button>`).join('');
   $('more').hidden=shown.length===m.length;$('more').textContent=`Show all ${m.length}`;
 }
 $('fl').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=[...$('fl').children].indexOf(b);cat=cats[i];draw();$('fl').children[i].focus()};
 $('more').onclick=()=>{all=true;draw();$('grid').children[20]?.focus({preventScroll:true})};
-draw();
 
 const D=$('dl'),nav=v=>$('pv').hidden=$('nx').hidden=!v;
-function show(i){at=(i+shown.length)%shown.length;const w=shown[at];$('cp').textContent=w[2];$('st').innerHTML=`<img src="images/${E(w[1])}" alt="${E(w[2])}">`}
+function show(i){at=(i+shown.length)%shown.length;const w=shown[at];$('cp').textContent=w.title;$('st').innerHTML=pic(w,1600,w.title);if(w.id)$('st').firstChild.className='big'}
 $('grid').onclick=e=>{const b=e.target.closest('button');if(!b)return;nav(true);show([...$('grid').children].indexOf(b));D.showModal()};
 $('pv').onclick=()=>show(at-1);$('nx').onclick=()=>show(at+1);$('cl').onclick=()=>D.close();
 $('st').onclick=e=>{if(e.target===$('st'))D.close()};
-D.onclose=()=>$('st').innerHTML='';
+let later=null;
+D.onclose=()=>{$('st').innerHTML='';if(later){const d=later;later=null;apply(d)}};
 D.onkeydown=e=>{if($('pv').hidden)return;if(e.key==='ArrowLeft')show(at-1);if(e.key==='ArrowRight')show(at+1)};
 
 // YouTube plays inside the page on your own site; inside Claude's preview it opens in a new tab.
@@ -175,16 +183,48 @@ const slot={
 function vids(id,list,k,n,ratio){
   const box=$(id);
   if(!list.length){box.innerHTML=Array(n).fill(`<div class="soon"><span class="fr">${slot[k]}<em>Coming soon</em></span></div>`).join('');return}
-  box.innerHTML=list.map(v=>{const y=yt(v.link),c=v.cover||(y&&embed?`https://i.ytimg.com/vi/${y}/hqdefault.jpg`:'');
-    const pic=c?`<img src="${E(c)}" alt="">`:v.file?`<video src="${E(v.file)}#t=0.5" preload="metadata" muted playsinline></video>`:slot[k];
-    const inner=`<span class="fr">${pic}<i></i></span><b>${E(v.title)}</b><small>${E(v.type)}</small>`;
-    return v.file||(y&&embed)?`<button>${inner}</button>`:`<a href="${/^https:\/\//.test(v.link)?E(v.link):'#videos'}" target="_blank" rel="noopener">${inner}</a>`}).join('');
+  box.innerHTML=list.map(v=>{const y=yt(v.link),c=v.id?`https://drive.google.com/thumbnail?id=${v.id}&sz=w900`:v.cover||(y&&embed?`https://i.ytimg.com/vi/${y}/hqdefault.jpg`:'');
+    const pc=c?`<img src="${E(c)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">`:v.file?`<video src="${E(v.file)}#t=0.5" preload="metadata" muted playsinline></video>`:slot[k];
+    const inner=`<span class="fr">${pc}<i></i></span><b>${E(v.title)}</b><small>${E(v.type)}</small>`;
+    return v.id||v.file||(y&&embed)?`<button>${inner}</button>`:`<a href="${/^https:\/\//.test(v.link)?E(v.link):'#videos'}" target="_blank" rel="noopener">${inner}</a>`}).join('');
   box.onclick=e=>{const b=e.target.closest('button');if(!b)return;const v=list[[...box.children].indexOf(b)];
     nav(false);$('cp').textContent=v.title;$('st').style.setProperty('--a',ratio);
-    $('st').innerHTML=v.file?`<video src="${E(v.file)}" controls autoplay playsinline></video>`:`<iframe src="https://www.youtube-nocookie.com/embed/${yt(v.link)}?autoplay=1&rel=0" title="${E(v.title)}" allow="autoplay;fullscreen;encrypted-media" referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+    $('st').innerHTML=v.id?`<iframe src="https://drive.google.com/file/d/${v.id}/preview" title="${E(v.title)}" allow="autoplay;fullscreen" allowfullscreen></iframe>`:v.file?`<video src="${E(v.file)}" controls autoplay playsinline></video>`:`<iframe src="https://www.youtube-nocookie.com/embed/${yt(v.link)}?autoplay=1&rel=0" title="${E(v.title)}" allow="autoplay;fullscreen;encrypted-media" referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
     D.showModal()};
 }
-vids('v169',VIDEOS_16x9,'w',2,16/9);vids('v916',VIDEOS_9x16,'t',4,9/16);
+
+// Google Drive: DRIVE_URL answers {folders:[{name,files:[{id,name,video}]}]}, newest file first.
+const norm=s=>String(s).toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu,' ').trim();
+const title=n=>String(n).replace(/\.\w{2,5}$/,'').replace(/[_]+/g,' ').trim();
+function apply(d){
+  if(D.open){later=d;return}
+  const work=[],wide=[],tall=[];
+  for(const f of d?.folders||[])for(const x of f.files||[]){
+    if(!/^[\w-]{10,}$/.test(x.id))continue;
+    const it={id:x.id,title:title(x.name),type:''},n=norm(f.name);
+    if(/^videos? 16\D?9$/.test(n)){if(x.video)wide.push(it)}
+    else if(/^videos? 9\D?16$/.test(n)){if(x.video)tall.push(it)}
+    else if(!x.video)work.push({...it,cat:f.name,k:norm(f.name)+'|'+norm(it.title)});
+  }
+  // Same folder and same title as a built-in design: the Drive file takes its place.
+  const byK=new Map(work.map(w=>[w.k,w])),used=new Set();
+  const base=BASE.map(b=>{const w=byK.get(norm(b.cat)+'|'+norm(b.title));if(!w)return b;used.add(w);return{...w,cat:b.cat}});
+  const names=new Map(BASE.map(b=>[norm(b.cat),b.cat]));
+  ITEMS=[...work.filter(w=>!used.has(w)).map(w=>({...w,cat:names.get(norm(w.cat))||w.cat})),...base];
+  wall();draw();
+  vids('v169',[...wide,...VIDEOS_16x9],'w',2,16/9);vids('v916',[...tall,...VIDEOS_9x16],'t',4,9/16);
+}
+const KEY='drive-list';let old='';
+try{old=localStorage.getItem(KEY)||''}catch{}
+const url=typeof DRIVE_URL==='string'?DRIVE_URL.trim():'';
+let first=null;try{first=url&&old?JSON.parse(old):null}catch{}
+apply(first);
+if(/^https:\/\/script\.google\.com\//.test(url))fetch(url).then(r=>r.json()).then(d=>{
+  if(!Array.isArray(d.folders))throw Error(d.error||'Unexpected answer from Drive');
+  const t=JSON.stringify(d);if(t===old&&first)return;
+  try{localStorage.setItem(KEY,t)}catch{}
+  apply(d);
+}).catch(e=>console.warn('Google Drive list not loaded, showing saved designs.',e));
 }
 </script>
 </body></html>

@@ -19,6 +19,14 @@ const SITE = {
 };
 
 /* ------------------------------------------------------------
+   GOOGLE DRIVE
+   Paste your Apps Script web app address between the quotes.
+   It ends in /exec. Setup steps: google-drive/README.md
+   ------------------------------------------------------------ */
+
+const DRIVE_URL = "";
+
+/* ------------------------------------------------------------
    VIDEOS
    Copy one of these lines into the right list below:
 
